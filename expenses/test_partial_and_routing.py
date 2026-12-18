@@ -142,6 +142,18 @@ class AdminManagerRoutingTests(Base):
         self.assertEqual(c.status, ExpenseClaimStatus.APPROVED_BY_DIRECTOR)
         self.assertFalse(c.approval_history.filter(stage="ADMIN_MANAGER").exists())
 
+    def test_director_claim_goes_directly_to_another_director(self):
+        me = self.user("dir_me", RoleChoices.DIRECTOR, self.dxb)
+        c = self.claim(me)
+        self.assertEqual(c.status, ExpenseClaimStatus.UNDER_DIRECTOR_REVIEW)
+        self.assertTrue(c.skips_admin_stage)
+        from django.core.exceptions import ValidationError
+        with self.assertRaises(ValidationError):
+            c.director_review(me, "APPROVED")
+        other = self.user("dir_other", RoleChoices.DIRECTOR, self.dxb)
+        c.director_review(other, "APPROVED")
+        self.assertEqual(c.status, ExpenseClaimStatus.APPROVED_BY_DIRECTOR)
+
     def test_submission_notifies_branch_directors_not_admins(self):
         c = self.claim(self.admin, submit=False)
         c.submit()

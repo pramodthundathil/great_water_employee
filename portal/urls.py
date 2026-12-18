@@ -1,6 +1,6 @@
 from django.contrib.auth import views as auth_views
 from django.urls import path, reverse_lazy
-from portal import views, admin_views
+from portal import views, admin_views, bulk_upload_views
 
 urlpatterns = [
     # Auth
@@ -49,6 +49,11 @@ urlpatterns = [
     path("branches/", views.branches_view, name="portal_branches"),
     path("branches/<int:pk>/", views.branch_detail_view, name="portal_branch_detail"),
     path("employees/", views.employees_view, name="portal_employees"),
+    path("employees/bulk-upload/", bulk_upload_views.employees_bulk_upload_view, name="portal_employees_bulk_upload"),
+    path("employees/bulk-upload/template/", bulk_upload_views.employees_bulk_template_view,
+         name="portal_employees_bulk_template"),
+    path("employees/bulk-upload/passwords.csv", bulk_upload_views.employees_bulk_credentials_view,
+         name="portal_employees_bulk_credentials"),
     path("employees/<int:pk>/overview/", views.employee_overview_view, name="portal_employee_overview"),
     path("employees/<int:pk>/edit/", admin_views.employee_edit_view, name="portal_employee_edit"),
 

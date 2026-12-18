@@ -34,7 +34,7 @@ class LeaveRoutingAndTrackingTests(TestCase):
         EmployeeProfile.objects.create(user=self.emp, reporting_lead=self.lead, date_of_joining=date(2024, 1, 1))
         EmployeeProfile.objects.create(user=self.emp_dxb, date_of_joining=date(2024, 1, 1))
         self.el = LeaveType.objects.create(organization=self.org, code="EL", name="Earned", is_paid=True)
-        for u in (self.lead, self.admin_mgr, self.hr, self.emp, self.emp_dxb):
+        for u in (self.lead, self.admin_mgr, self.hr, self.director, self.emp, self.emp_dxb):
             LeaveLedgerEntry.objects.create(employee=u, leave_type=self.el, entry_type=LeaveLedgerEntryType.OPENING_BALANCE,
                                             transaction_days=Decimal("10"), balance_after=Decimal("10"), reference_note="Opening")
         self.api = APIClient()
@@ -59,8 +59,26 @@ class LeaveRoutingAndTrackingTests(TestCase):
         self.assertEqual(app.status, LeaveApplicationStatus.PENDING_LEAD_RECOMMENDATION)
         self.assertEqual(app.starts_at_stage, "LEAD_MANAGER")
 
-    def test_lead_and_admin_manager_leave_goes_directly_to_hr(self):
-        for applicant in (self.lead, self.admin_mgr):
+    def test_admin_manager_leave_goes_directly_to_director(self):
+        app = self._apply(self.admin_mgr)
+        self.assertEqual(app.status, LeaveApplicationStatus.PENDING_DIRECTOR_APPROVAL)
+        self.assertEqual(app.skipped_stages, ["LEAD_MANAGER", "HR_COORDINATOR"])
+        self.assertIn("Routed directly to Director", app.audit_logs.first().remarks)
+        app.director_review(self.director, "APPROVED")
+        self.assertEqual(app.status, LeaveApplicationStatus.APPROVED)
+
+    def test_director_leave_goes_to_another_director(self):
+        app = self._apply(self.director)
+        self.assertEqual(app.status, LeaveApplicationStatus.PENDING_DIRECTOR_APPROVAL)
+        self.assertEqual(app.starts_at_stage, "DIRECTOR")
+        from django.core.exceptions import ValidationError
+        with self.assertRaises(ValidationError):
+            app.director_review(self.director, "APPROVED")
+        app.director_review(self.director_kch, "APPROVED")
+        self.assertEqual(app.status, LeaveApplicationStatus.APPROVED)
+
+    def test_lead_leave_goes_directly_to_hr(self):
+        for applicant in (self.lead,):
             app = self._apply(applicant)
             self.assertEqual(app.status, LeaveApplicationStatus.PENDING_HR_VERIFICATION)
             self.assertEqual(app.starts_at_stage, "HR_COORDINATOR")
@@ -72,7 +90,7 @@ class LeaveRoutingAndTrackingTests(TestCase):
         # HR queue on mobile shows it; HR verifies, Director approves.
         self.api.force_authenticate(self.hr)
         pending = self.api.get("/api/v1/approvals/pending/").data
-        self.assertEqual(pending["count"], 2)
+        self.assertEqual(pending["count"], 1)
         app = LeaveApplication.objects.get(employee=self.lead)
         app.hr_review(self.hr, "VERIFIED")
         app.director_review(self.director, "APPROVED")

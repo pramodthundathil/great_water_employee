@@ -1,0 +1,205 @@
+{% extends "base.html" %}
+
+{% block title %}Bulk Upload Employees — Great Waters{% endblock %}
+
+{% block content %}
+<div class="page-title-box">
+    <div>
+        <div class="d-flex align-items-center gap-2 mb-1">
+            <a href="{% url 'portal_employees' %}" class="btn btn-sm btn-light py-0 px-2" aria-label="Back to employees"><i class="bi bi-arrow-left"></i></a>
+            <h1 class="page-title m-0">Bulk upload employees</h1>
+        </div>
+        <p class="page-subtitle">Create or update many employee profiles at once from an Excel staff list. Employees are matched on their employee ID; nobody is deleted.</p>
+    </div>
+    <div>
+        <a href="{% url 'portal_employees_bulk_template' %}" class="btn btn-light border"><i class="bi bi-file-earmark-spreadsheet me-1"></i> Download template</a>
+    </div>
+</div>
+
+{% if result %}
+{# ---------------------------------------------------------------- step 3: result #}
+<div class="row g-3 mb-4">
+    <div class="col-md-4"><div class="gw-card"><div class="gw-card-body p-4">
+        <div class="text-secondary small">Created</div><div class="fs-2 fw-bold">{{ result.created }}</div>
+    </div></div></div>
+    <div class="col-md-4"><div class="gw-card"><div class="gw-card-body p-4">
+        <div class="text-secondary small">Updated</div><div class="fs-2 fw-bold">{{ result.updated }}</div>
+    </div></div></div>
+    <div class="col-md-4"><div class="gw-card"><div class="gw-card-body p-4">
+        <div class="text-secondary small">Skipped (errors)</div><div class="fs-2 fw-bold">{{ result.skipped }}</div>
+    </div></div></div>
+</div>
+
+{% if result.failed %}
+<div class="alert alert-danger">
+    <strong>{{ result.failed|length }} row(s) could not be saved:</strong>
+    <ul class="mb-0">{% for f in result.failed %}<li><code>{{ f.employee_id }}</code> {{ f.name }} — {{ f.error }}</li>{% endfor %}</ul>
+</div>
+{% endif %}
+
+<div class="gw-card mb-4">
+    <div class="gw-card-header d-flex align-items-center justify-content-between">
+        <h5 class="gw-card-title"><i class="bi bi-key me-2"></i>Initial passwords for new employees</h5>
+        {% if result.credentials %}
+        <a href="{% url 'portal_employees_bulk_credentials' %}" class="btn btn-gw-primary btn-sm"><i class="bi bi-download me-1"></i> Download CSV</a>
+        {% endif %}
+    </div>
+    <div class="gw-card-body p-0">
+        {% if result.credentials %}
+        <div class="alert alert-warning m-3 mb-0 small"><i class="bi bi-shield-exclamation me-1"></i>These passwords are shown only until you press <strong>Finish</strong>. Download them now and share each one privately with its employee.</div>
+        <div class="table-responsive">
+            <table class="table gw-table m-0">
+                <thead><tr><th>Employee ID</th><th>Name</th><th>Login email</th><th>Role</th><th>Branch</th><th>Initial password</th></tr></thead>
+                <tbody>
+                {% for c in result.credentials %}
+                <tr><td><code>{{ c.employee_id }}</code></td><td>{{ c.name }}</td><td>{{ c.email }}</td><td>{{ c.role }}</td><td>{{ c.branch }}</td><td><code>{{ c.password }}</code></td></tr>
+                {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        {% else %}
+        <p class="p-4 m-0 text-secondary">No new employees were created, so there are no new passwords. Existing employees keep their current passwords.</p>
+        {% endif %}
+    </div>
+</div>
+
+<form method="post" class="d-flex gap-2">
+    {% csrf_token %}
+    <button type="submit" name="action" value="finish" class="btn btn-gw-primary"><i class="bi bi-check2 me-1"></i> Finish</button>
+</form>
+
+{% elif upload %}
+{# ---------------------------------------------------------------- step 2: preview #}
+<form method="post" id="bulkPreviewForm">
+    {% csrf_token %}
+    <div class="gw-card mb-3">
+        <div class="gw-card-body p-3 d-flex flex-wrap align-items-center gap-3">
+            <div><i class="bi bi-file-earmark-excel text-success me-1"></i><strong>{{ upload.file_name }}</strong></div>
+            <span class="status-badge badge-approved">{{ totals.create }} new</span>
+            <span class="status-badge badge-pending">{{ totals.update }} update</span>
+            <span class="status-badge badge-rejected">{{ totals.error }} with errors</span>
+            <div class="ms-auto d-flex gap-2">
+                <button type="submit" name="action" value="cancel" class="btn btn-light border" formnovalidate>Cancel</button>
+                <button type="submit" name="action" value="recheck" class="btn btn-light border"><i class="bi bi-arrow-repeat me-1"></i> Re-check</button>
+                <button type="submit" name="action" value="confirm" class="btn btn-gw-primary" {% if not totals.create and not totals.update %}disabled{% endif %}
+                        data-confirm-count="{{ totals.create|add:totals.update }}">
+                    <i class="bi bi-cloud-upload me-1"></i> Import {{ totals.create|add:totals.update }} employee(s)
+                </button>
+            </div>
+        </div>
+        <div class="px-3 pb-3 small text-secondary">Tick the sheets to import and pick each sheet's branch, then press <strong>Re-check</strong> to refresh the preview. Rows with errors are skipped; fix them in the file and upload it again.</div>
+    </div>
+
+    {% for sheet in sheets %}
+    <div class="gw-card mb-4 {% if not sheet.included %}opacity-75{% endif %}">
+        <div class="gw-card-header d-flex flex-wrap align-items-center gap-3">
+            <div class="form-check m-0">
+                <input class="form-check-input" type="checkbox" name="sheet_{{ sheet.index }}_include" id="inc{{ sheet.index }}" value="1"
+                       {% if sheet.included %}checked{% endif %} {% if sheet.error or not sheet.rows %}disabled{% endif %}>
+                <label class="form-check-label fw-bold" for="inc{{ sheet.index }}">Sheet: {{ sheet.title }}</label>
+            </div>
+            <span class="text-secondary small">{{ sheet.rows|length }} row(s)</span>
+            <div class="ms-auto d-flex align-items-center gap-2">
+                <label class="small fw-bold mb-0" for="br{{ sheet.index }}">Branch</label>
+                <select name="sheet_{{ sheet.index }}_branch" id="br{{ sheet.index }}" class="form-select form-select-sm" style="min-width:220px">
+                    <option value="">— choose branch —</option>
+                    {% for b in branches %}
+                    <option value="{{ b.id }}" {% if sheet.branch_id == b.id %}selected{% endif %}>{{ b.name }}{% if b.city %} ({{ b.city }}){% endif %}</option>
+                    {% endfor %}
+                </select>
+            </div>
+        </div>
+        <div class="gw-card-body p-0">
+            {% if sheet.error %}
+            <p class="p-3 m-0 text-danger"><i class="bi bi-exclamation-triangle me-1"></i>{{ sheet.error }}</p>
+            {% elif not sheet.included %}
+            <p class="p-3 m-0 text-secondary">Not included in this import.</p>
+            {% else %}
+            <div class="table-responsive">
+                <table class="table gw-table m-0 align-middle">
+                    <thead><tr><th>Row</th><th>Status</th><th>Emp. No.</th><th>Name</th><th>Designation</th><th>Department</th><th>Email</th><th>Role</th><th>Notes</th></tr></thead>
+                    <tbody>
+                    {% for r in sheet.rows %}
+                    <tr {% if r.action == "error" %}class="table-danger"{% endif %}>
+                        <td class="text-secondary">{{ r.line }}</td>
+                        <td>
+                            {% if r.action == "create" %}<span class="status-badge badge-approved">New</span>
+                            {% elif r.action == "update" %}<span class="status-badge badge-pending">Update</span>
+                            {% else %}<span class="status-badge badge-rejected">Error</span>{% endif %}
+                        </td>
+                        <td><code>{{ r.employee_id|default:"—" }}</code></td>
+                        <td>{{ r.name|default:"—" }}{% if r.action == "update" and r.current_name != r.name %}<div class="small text-secondary">now: {{ r.current_name }}</div>{% endif %}</td>
+                        <td>{{ r.designation|default:"—" }}</td>
+                        <td>{{ r.department|default:"—" }}</td>
+                        <td class="small">{{ r.email|default:"(unchanged)" }}</td>
+                        <td>{{ r.role_label }}</td>
+                        <td class="small">
+                            {% for e in r.errors %}<div class="text-danger"><i class="bi bi-x-circle me-1"></i>{{ e }}</div>{% endfor %}
+                            {% for n in r.notes %}<div class="text-secondary"><i class="bi bi-info-circle me-1"></i>{{ n }}</div>{% endfor %}
+                        </td>
+                    </tr>
+                    {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+            {% endif %}
+        </div>
+    </div>
+    {% endfor %}
+</form>
+
+{% else %}
+{# ---------------------------------------------------------------- step 1: upload #}
+<div class="row g-4">
+    <div class="col-lg-6">
+        <div class="gw-card">
+            <div class="gw-card-header"><h5 class="gw-card-title"><i class="bi bi-cloud-upload me-2"></i>Upload staff list</h5></div>
+            <div class="gw-card-body p-4">
+                <form method="post" enctype="multipart/form-data">
+                    {% csrf_token %}
+                    <input type="hidden" name="action" value="upload">
+                    <label for="bulkFile" class="form-label small fw-bold">Excel (.xlsx) or CSV file, up to 5 MB</label>
+                    <input type="file" name="file" id="bulkFile" class="form-control mb-3" accept=".xlsx,.csv" required>
+                    <button type="submit" class="btn btn-gw-primary"><i class="bi bi-eye me-1"></i> Upload &amp; preview</button>
+                    <p class="small text-secondary mt-3 mb-0">Nothing is saved yet: you'll see a preview of every row first.</p>
+                </form>
+            </div>
+        </div>
+    </div>
+    <div class="col-lg-6">
+        <div class="gw-card">
+            <div class="gw-card-header"><h5 class="gw-card-title"><i class="bi bi-list-check me-2"></i>File format</h5></div>
+            <div class="gw-card-body p-4 small">
+                <p>Use the company staff list as it is, or the <a href="{% url 'portal_employees_bulk_template' %}">template</a>. Each sheet is one office; its branch is picked from the sheet name (e.g. <em>Dubai Office</em>) and can be changed in the preview.</p>
+                <table class="table table-sm mb-3">
+                    <thead><tr><th>Column</th><th>Required</th><th>Notes</th></tr></thead>
+                    <tbody>
+                        <tr><td>Emp. No.</td><td>Yes</td><td>Matches existing employees; a new ID creates a new profile.</td></tr>
+                        <tr><td>Employee Name</td><td>Yes</td><td>First word becomes the first name.</td></tr>
+                        <tr><td>Email Address</td><td>Recommended</td><td>Login email. If missing, the employee signs in with their ID.</td></tr>
+                        <tr><td>Designation</td><td>No</td><td></td></tr>
+                        <tr><td>Department</td><td>No</td><td>A new department name is created automatically.</td></tr>
+                        <tr><td>Role</td><td>No</td><td>Employee, Lead Manager, Admin Manager, HR Coordinator or Director. Blank: new staff are Employees, existing staff keep their role.</td></tr>
+                        <tr><td>Date of Joining</td><td>No</td><td>YYYY-MM-DD or DD/MM/YYYY. Blank: today for new staff.</td></tr>
+                        <tr><td>Branch</td><td>No</td><td>Overrides the sheet's branch for that row.</td></tr>
+                    </tbody>
+                </table>
+                <p class="mb-0 text-secondary">New employees start with the default password <code>{{ default_password }}</code> and should change it from their profile after signing in. Existing employees keep their passwords.</p>
+            </div>
+        </div>
+    </div>
+</div>
+{% endif %}
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+document.querySelectorAll('[data-confirm-count]').forEach(function (btn) {
+    btn.addEventListener('click', function (e) {
+        if (!confirm('Import ' + btn.dataset.confirmCount + ' employee(s) now? New profiles will be created and existing ones updated.')) {
+            e.preventDefault();
+        }
+    });
+});
+</script>
+{% endblock %}

@@ -111,7 +111,7 @@ def pending_items_for(user):
             .exclude(employee=user).select_related("employee", "branch", "category")
         items += [_expense_item(c, "Director final approval", "/expenses/claims/{id}/director-approval/") for c in qs]
         qs = LeaveApplication.objects.filter(status=LeaveApplicationStatus.PENDING_DIRECTOR_APPROVAL, branch__in=branches) \
-            .select_related("employee", "branch", "leave_type")
+            .exclude(employee=user).select_related("employee", "branch", "leave_type")
         items += [_leave_item(a, "Director final approval", "/leaves/applications/{id}/director-approval/", "APPROVED", "Approve")
                   for a in qs]
 

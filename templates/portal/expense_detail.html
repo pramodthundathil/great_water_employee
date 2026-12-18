@@ -198,7 +198,7 @@
             <div class="gw-card-body">
                 <p class="small text-muted mb-3">
                     Check the receipts, then approve the full {{ claim.currency_code }} {{ claim.amount|floatformat:2 }}, approve a lower amount, or reject with remarks.
-                    {% if claim.skips_admin_stage %}<br><span class="text-info-emphasis">This is an Admin Manager's own claim, so it came directly to you.</span>{% endif %}
+                    {% if claim.skips_admin_stage %}<br><span class="text-info-emphasis">This is {{ claim.employee.get_role_display }}'s own claim, so it came directly to the Director.</span>{% endif %}
                 </p>
                 <div class="d-flex flex-wrap gap-1">
                     {% include "portal/_expense_review_buttons.html" with c=claim stage=review_stage %}
@@ -206,7 +206,7 @@
             </div>
         </div>
         {% elif claim.employee == user and claim.status == 'UNDER_DIRECTOR_REVIEW' and claim.skips_admin_stage %}
-        <div class="alert alert-info small mb-4"><i class="bi bi-info-circle me-1"></i>As an Admin Manager, your claim goes directly to the Director for approval.</div>
+        <div class="alert alert-info small mb-4"><i class="bi bi-info-circle me-1"></i>As {{ user.get_role_display }}, your claim goes directly to the Director for approval.</div>
         {% endif %}
         <!-- Reimbursement Payment Details Card if Paid -->
         {% if claim.status == 'PAID' and claim.payment_record %}

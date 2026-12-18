@@ -10,7 +10,12 @@
         <p class="page-subtitle">Manage the staff roster, roles, reporting lines and access across your authorised locations.</p>
     </div>
     {% if can_manage_employees %}
-    <div>
+    <div class="d-flex gap-2">
+        {% if user.is_superuser %}
+        <a href="{% url 'portal_employees_bulk_upload' %}" class="btn btn-light border">
+            <i class="bi bi-file-earmark-arrow-up me-1"></i> Bulk Upload
+        </a>
+        {% endif %}
         <button type="button" class="btn btn-gw-primary" data-bs-toggle="modal" data-bs-target="#addEmployeeModal">
             <i class="bi bi-person-plus me-1"></i> Add Employee
         </button>

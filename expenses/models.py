@@ -176,10 +176,11 @@ class ExpenseClaim(models.Model):
     @staticmethod
     def first_stage_status(employee):
         """
-        Admin Managers' own claims skip the Admin Manager stage and go straight to the Director;
+        Admin Managers' and Directors' own claims skip the Admin Manager stage and go straight to
+        the Director (a Director's own claim is decided by another Director or the superuser);
         everyone else starts with Admin Manager review.
         """
-        if getattr(employee, "role", "") == "ADMIN_MANAGER":
+        if getattr(employee, "role", "") in ("ADMIN_MANAGER", "DIRECTOR"):
             return ExpenseClaimStatus.UNDER_DIRECTOR_REVIEW
         return ExpenseClaimStatus.UNDER_ADMIN_REVIEW
 
@@ -221,7 +222,7 @@ class ExpenseClaim(models.Model):
     def can_withdraw(self):
         if self.status in [ExpenseClaimStatus.DRAFT, ExpenseClaimStatus.UNDER_ADMIN_REVIEW]:
             return True
-        # Admin Manager's own claim: Director review is its first stage.
+        # Admin Manager's / Director's own claim: Director review is its first stage.
         return self.status == ExpenseClaimStatus.UNDER_DIRECTOR_REVIEW and self.skips_admin_stage
 
     def _parse_approved_amount(self, approved_amount):

@@ -50,14 +50,15 @@ STAGE_LABELS = {
 def initial_approval_stage(employee):
     """
     First approval stage for a leave raised by `employee`:
-      Lead / Manager or Admin Manager -> straight to HR Coordinator
-      HR Coordinator                  -> straight to Director
-      Everyone else                   -> reporting Lead / Manager
+      Admin Manager, HR Coordinator or Director -> straight to Director
+      Lead / Manager                             -> straight to HR Coordinator
+      Everyone else                              -> reporting Lead / Manager
+    A Director's own leave is decided by another Director (or the superuser).
     """
     role = getattr(employee, "role", "")
-    if role == "HR_COORDINATOR":
+    if role in ("ADMIN_MANAGER", "HR_COORDINATOR", "DIRECTOR"):
         return "DIRECTOR"
-    if role in ("LEAD_MANAGER", "ADMIN_MANAGER"):
+    if role == "LEAD_MANAGER":
         return "HR_COORDINATOR"
     return "LEAD_MANAGER"
 
@@ -414,9 +415,10 @@ class LeaveApplication(models.Model):
     @property
     def route_note(self):
         if self.starts_at_stage == "HR_COORDINATOR":
-            return "Applied by a Lead / Manager or Admin Manager: Lead recommendation is not required, sent directly to HR Coordinator."
+            return "Applied by a Lead / Manager: Lead recommendation is not required, sent directly to HR Coordinator."
         if self.starts_at_stage == "DIRECTOR":
-            return "Applied by an HR Coordinator: sent directly to the Director for approval."
+            return (f"Applied by {'a' if self.employee.role == 'DIRECTOR' else 'an'} "
+                    f"{self.employee.get_role_display()}: sent directly to the Director for approval.")
         return ""
 
     @property
@@ -665,6 +667,8 @@ class LeaveApplication(models.Model):
         Stage 3: Director final approval (full or partial) or rejection.
         CRITICAL: Balance is deducted ONLY upon Director approval, and only for the approved days.
         """
+        if approver == self.employee and not approver.is_superuser:
+            raise ValidationError("You cannot approve your own leave application. Another Director must approve it.")
         recorded = self._review(
             stage="DIRECTOR",
             expected_status=LeaveApplicationStatus.PENDING_DIRECTOR_APPROVAL,

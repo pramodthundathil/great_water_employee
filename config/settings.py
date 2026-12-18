@@ -120,6 +120,10 @@ AUTH_PASSWORD_VALIDATORS = [
     {"NAME": "django.contrib.auth.password_validation.NumericPasswordValidator"},
 ]
 
+# Starting password given to employees created by bulk upload / import_dubai_employees.
+# Set directly, so it is not subject to the validators above (which apply when a password is chosen).
+EMPLOYEE_DEFAULT_PASSWORD = os.getenv("EMPLOYEE_DEFAULT_PASSWORD", "password1234")
+
 # Authentication Backends (supports email and employee_id login)
 AUTHENTICATION_BACKENDS = [
     "accounts.backends.EmployeeIdOrEmailBackend",

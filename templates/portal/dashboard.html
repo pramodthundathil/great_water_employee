@@ -225,7 +225,7 @@
                                     <td class="fw-bold text-dark text-nowrap">
                                         {{ c.currency_code }} {{ c.amount|floatformat:2 }}
                                         {% if c.is_partially_approved %}<div class="small fw-normal text-warning-emphasis">of {{ c.currency_code }} {{ c.claimed_amount|floatformat:2 }}</div>{% endif %}
-                                        {% if c.skips_admin_stage %}<div class="small fw-normal text-info-emphasis">Direct (Admin Mgr)</div>{% endif %}
+                                        {% if c.skips_admin_stage %}<div class="small fw-normal text-info-emphasis">Direct ({{ c.employee.get_role_display }})</div>{% endif %}
                                     </td>
                                     <td class="text-end text-nowrap">
                                         {% include "portal/_expense_review_buttons.html" with c=c stage="director" %}

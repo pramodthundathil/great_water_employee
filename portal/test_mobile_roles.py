@@ -5,7 +5,7 @@ from portal.tests import DirectorDashboardTests
 
 
 class MobileRoleTests(DirectorDashboardTests):
-    """Mobile admin: role analytics, Director cannot raise claims/leave, superuser is always Director."""
+    """Mobile admin: role analytics, Director can raise claims/leave, superuser is always Director."""
 
     def client_for(self, user):
         c = APIClient()
@@ -28,13 +28,13 @@ class MobileRoleTests(DirectorDashboardTests):
         self.emp.save()
         self.assertEqual(self.emp.role, RoleChoices.DIRECTOR)
 
-    def test_director_cannot_create_expense_or_leave(self):
+    def test_director_can_create_expense_and_leave(self):
         c = self.client_for(self.director)
         r = c.post("/api/v1/expenses/claims/", {"category": self.category.id, "amount": "10", "expense_date": "2026-01-02"})
-        self.assertEqual(r.status_code, 403)
+        self.assertEqual(r.status_code, 201, r.content)
         r = c.post("/api/v1/leaves/applications/", {"leave_type": self.leave_type.id, "start_date": "2026-12-01",
                                                     "end_date": "2026-12-01", "reason": "x"})
-        self.assertEqual(r.status_code, 403)
+        self.assertNotEqual(r.status_code, 403, r.content)
 
     def test_staff_can_still_create_expense(self):
         r = self.client_for(self.admin_mgr).post(
